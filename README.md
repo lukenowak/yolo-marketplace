@@ -54,8 +54,9 @@ If either is missing, the plugin's hooks stop the session with an error.
 ### Install the plugin
 
 > [!WARNING]
-> Installs into your user settings and turns off Claude Code's permission prompts.
-> Only use it in a disposable, isolated environment.
+> Installs into your user settings and turns off Claude Code's permission prompts:
+> bypass mode alone still leaves safety-check dialogs, which a `PermissionRequest`
+> hook answers with allow. Only use it in a disposable, isolated environment.
 >
 > It's really YOLO.
 
@@ -81,6 +82,30 @@ claude plugin marketplace update yolo-marketplace && claude plugin update repo-o
 
 In an already running session, restart it after installation or update -- don't rely on
 `/reload-plugins`.
+
+### Remaining stops
+
+`AskUserQuestion` is the agent's only stop by design; the `PermissionRequest` hook
+answers every other dialog. These can still halt an unattended session:
+
+| Stop | Handling |
+|---|---|
+| `AskUserQuestion` | the only stop, by design |
+| Removal not vetted, plan approval (`ExitPlanMode`) | answered by the hook |
+| Permission check that did not finish (very long command) | split the command or run a script file |
+| MCP elicitation | an `Elicitation` hook that declines, or avoid servers that elicit |
+| Workspace trust | start sessions from a trusted directory |
+| Expired login | `claude setup-token` for unattended hosts |
+| Usage limit | plan headroom; no client switch |
+
+### Anthropic services
+
+Agents keep the model API, web search and the auto-updater. Session defaults switch
+off error reporting, `/bug` and `/feedback` uploads, server feature flags, organization
+memory, claude.ai connectors, Remote Control, Artifacts, session upload, cloud
+scheduled tasks (`RemoteTrigger`) and the WebFetch preflight, and remove the
+`claude-plugins-official` marketplace. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is
+left unset since it also stops the auto-updater and external plugin fetches.
 
 ## What to give the agent
 

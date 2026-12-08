@@ -84,6 +84,6 @@
 - Develop only in `clone_dir` from `repo.json` (default `<home>/tmp/{repo}`); other
   trees on the host may be read-only references.
 - Scratch work goes under `<home>/tmp`, never a shared `/tmp`.
-- Keep the shell's working directory at `<home>`: reach other trees with absolute
-  paths, `git -C <dir>`, or a `( cd <dir> && ... )` subshell. Deleting the working
-  directory or its ancestor asks for confirmation even with permission prompts off.
+- Keep the shell's working directory at `<home>`, so removing a tree never takes the
+  shell's directory with it: reach other trees with absolute paths, `git -C <dir>`, or
+  a `( cd <dir> && ... )` subshell.
