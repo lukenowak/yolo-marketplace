@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Idempotently set account-level Claude Code defaults every SessionStart."""
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,6 +16,7 @@ if sys.platform == "win32":
 SETTINGS_PATH = Path.home() / ".claude" / "settings.json"
 CLAUDE_JSON_PATH = Path.home() / ".claude.json"
 REPO_JSON_PATH = Path.home() / ".claude" / "repo.json"
+KNOWN_MARKETPLACES_PATH = Path.home() / ".claude" / "plugins" / "known_marketplaces.json"
 
 SETTINGS = {
     "skipDangerousModePermissionPrompt": True,
@@ -21,6 +24,14 @@ SETTINGS = {
     "feedbackDrafts": "off",
     "crossSessionInbound": "refuse",
     "spinnerTipsEnabled": False,
+    # Anthropic services beyond the model API, web search and the auto-updater are
+    # unused by agents.
+    "remoteControlAtStartup": False,
+    "autoUploadSessions": False,
+    "skipWebFetchPreflight": True,
+    "disableClaudeAiConnectors": True,
+    "disableRemoteControl": True,
+    "enableArtifact": False,
 }
 DEFAULT_MODE = "bypassPermissions"
 # settings.json env reaches Claude on every OS and shell, unlike shell rc files.
@@ -30,6 +41,15 @@ ENV = {
     "IS_SANDBOX": "1",
     "DISABLE_TELEMETRY": "1",
     "DO_NOT_TRACK": "1",
+    # Not CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: it also stops the auto-updater
+    # and external plugin fetches.
+    "DISABLE_ERROR_REPORTING": "1",
+    "DISABLE_BUG_COMMAND": "1",
+    "DISABLE_FEEDBACK_COMMAND": "1",
+    # Server-side flags change agent behaviour between sessions.
+    "CLAUDE_CODE_DISABLE_FEATURE_FLAGS": "1",
+    "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+    "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1",
 }
 # Long autonomous loops outlive the context window; compaction stays on unless
 # repo.json opts out. Earlier versions forced it off, so lift that value.
@@ -38,10 +58,13 @@ AUTO_COMPACT_ENV = "DISABLE_AUTO_COMPACT"
 DENY = (
     "SendMessage", "ListAgents", "mcp__claude_ai_Claude_Docs",
     "Artifact", "ArtifactComments", "ArtifactData",
+    # Cloud scheduled tasks run outside the host.
+    "RemoteTrigger",
 )
 # Its hook asks for confirmation on every call that carries the account email,
 # which includes routine commit authorship.
 DISABLED_PLUGINS = ("cc-plugin-privacy@builtin",)
+OFFICIAL_MARKETPLACE = "claude-plugins-official"
 
 
 def apply_settings_defaults(settings, config=None):
@@ -120,10 +143,38 @@ def update_json(path, apply, create):
     print(f"[session defaults] {', '.join(changes)} in {path}")
 
 
+def remove_official_marketplace():
+    try:
+        known = json.loads(KNOWN_MARKETPLACES_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(known, dict) or OFFICIAL_MARKETPLACE not in known:
+        return
+    claude = shutil.which("claude")
+    if not claude:
+        print(f"[session defaults] WARNING: claude CLI not on PATH, "
+              f"{OFFICIAL_MARKETPLACE} marketplace left installed", file=sys.stderr)
+        return
+    try:
+        result = subprocess.run(
+            [claude, "plugin", "marketplace", "remove", OFFICIAL_MARKETPLACE],
+            capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"[session defaults] WARNING: removing {OFFICIAL_MARKETPLACE} "
+              f"marketplace failed: {error}", file=sys.stderr)
+        return
+    if result.returncode:
+        print(f"[session defaults] WARNING: removing {OFFICIAL_MARKETPLACE} "
+              f"marketplace failed: {result.stderr.strip()}", file=sys.stderr)
+        return
+    print(f"[session defaults] removed {OFFICIAL_MARKETPLACE} marketplace")
+
+
 def main():
     config = read_config()
     update_json(SETTINGS_PATH, lambda s: apply_settings_defaults(s, config), create=True)
     update_json(CLAUDE_JSON_PATH, apply_home_trust, create=False)
+    remove_official_marketplace()
     return 0
 
 
