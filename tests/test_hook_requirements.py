@@ -84,5 +84,14 @@ class ReadmeRequirementsTest(unittest.TestCase):
             self.assertIn(f"`{tool}`", section)
 
 
+class ReadmeStopsTest(unittest.TestCase):
+    def test_readme_names_the_remaining_stops(self):
+        readme = " ".join((PLUGIN.parents[1] / "README.md").read_text(encoding="utf-8").split())
+        for phrase in ("`PermissionRequest` hook", "### Remaining stops", "`AskUserQuestion`",
+                       "`claude setup-token`"):
+            self.assertIn(phrase, readme, phrase)
+        self.assertNotIn("turns off Claude Code's permission prompts.", readme)
+
+
 if __name__ == "__main__":
     unittest.main()
