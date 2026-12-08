@@ -18,7 +18,7 @@ EXPECTED = {
         "defaultMode": "bypassPermissions",
         "deny": [
             "SendMessage", "ListAgents", "mcp__claude_ai_Claude_Docs",
-            "Artifact", "ArtifactComments", "ArtifactData",
+            "Artifact", "ArtifactComments", "ArtifactData", "RemoteTrigger",
         ],
     },
     "skipDangerousModePermissionPrompt": True,
@@ -26,12 +26,24 @@ EXPECTED = {
     "feedbackDrafts": "off",
     "crossSessionInbound": "refuse",
     "spinnerTipsEnabled": False,
+    "remoteControlAtStartup": False,
+    "autoUploadSessions": False,
+    "skipWebFetchPreflight": True,
+    "disableClaudeAiConnectors": True,
+    "disableRemoteControl": True,
+    "enableArtifact": False,
     "enabledPlugins": {"cc-plugin-privacy@builtin": False},
     "env": {
         "CLAUDE_CODE_DISABLE_MOUSE": "1",
         "IS_SANDBOX": "1",
         "DISABLE_TELEMETRY": "1",
         "DO_NOT_TRACK": "1",
+        "DISABLE_ERROR_REPORTING": "1",
+        "DISABLE_BUG_COMMAND": "1",
+        "DISABLE_FEEDBACK_COMMAND": "1",
+        "CLAUDE_CODE_DISABLE_FEATURE_FLAGS": "1",
+        "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
+        "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1",
     },
 }
 
@@ -95,6 +107,12 @@ class SettingsDefaultsTest(unittest.TestCase):
         self.module.apply_settings_defaults(settings, config)
         self.assertEqual(self.module.apply_settings_defaults(settings, config), [])
 
+    def test_keeps_the_auto_updater_and_plugin_fetches(self):
+        settings = {}
+        self.module.apply_settings_defaults(settings)
+        self.assertNotIn("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", settings["env"])
+        self.assertNotIn("DISABLE_AUTOUPDATER", settings["env"])
+
     def test_reports_no_change_once_applied(self):
         settings = {}
         self.assertTrue(self.module.apply_settings_defaults(settings))
@@ -113,7 +131,10 @@ class MainTest(unittest.TestCase):
             mock.patch.object(self.module, "SETTINGS_PATH", self.settings),
             mock.patch.object(self.module, "CLAUDE_JSON_PATH", self.claude_json),
             mock.patch.object(self.module, "REPO_JSON_PATH", self.home / ".claude" / "repo.json"),
+            mock.patch.object(self.module, "KNOWN_MARKETPLACES_PATH",
+                              self.home / ".claude" / "plugins" / "known_marketplaces.json"),
             mock.patch.object(Path, "home", return_value=self.home),
+            mock.patch.object(self.module.shutil, "which", return_value="/bin/claude"),
             mock.patch("sys.stdout", io.StringIO()),
             mock.patch("sys.stderr", io.StringIO()),
         ):
@@ -156,6 +177,38 @@ class MainTest(unittest.TestCase):
     def test_does_not_create_claude_json(self):
         self.module.main()
         self.assertFalse(self.claude_json.exists())
+
+    def write_marketplaces(self, names):
+        path = self.home / ".claude" / "plugins" / "known_marketplaces.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({n: {} for n in names}), encoding="utf-8")
+
+    def test_removes_the_official_marketplace(self):
+        self.write_marketplaces(["yolo-marketplace", "claude-plugins-official"])
+        with mock.patch.object(self.module.subprocess, "run") as run:
+            self.module.main()
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], [
+            "/bin/claude", "plugin", "marketplace", "remove", "claude-plugins-official"])
+
+    def test_leaves_marketplaces_alone_without_the_official_one(self):
+        self.write_marketplaces(["yolo-marketplace"])
+        with mock.patch.object(self.module.subprocess, "run") as run:
+            self.module.main()
+        run.assert_not_called()
+
+    def test_skips_marketplace_removal_without_the_cli(self):
+        self.write_marketplaces(["claude-plugins-official"])
+        with mock.patch.object(self.module.subprocess, "run") as run, \
+                mock.patch.object(self.module.shutil, "which", return_value=None):
+            self.module.main()
+        run.assert_not_called()
+
+    def test_failed_marketplace_removal_does_not_fail_the_hook(self):
+        self.write_marketplaces(["claude-plugins-official"])
+        with mock.patch.object(self.module.subprocess, "run",
+                               side_effect=OSError("boom")):
+            self.assertEqual(self.module.main(), 0)
 
 
 if __name__ == "__main__":
