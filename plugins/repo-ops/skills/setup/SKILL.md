@@ -40,6 +40,8 @@ Write `~/.claude/repo.json` (outside the plugin, so plugin updates keep it), fol
 - `timezone`: the IANA zone the user reads times in. Without it the system zone
   applies; ask for it only when the system zone is UTC, which usually means a server.
 - `disable_auto_compact`: `true` only if the user asks to keep context compaction off.
+- `keep_gateguard_bash_gate`: `true` only if the user asks to keep ECC's once-per-session
+  GateGuard Bash gate.
 - `deny_extra`, `deny_remove`: permission rules to add to, or take out of, the deny
   list the plugin applies each session, if the user asks.
 - `docs_space` (`kind`, `url`, `token_key`, `publish_command`): where you share documents, if provided.

@@ -44,6 +44,7 @@ EXPECTED = {
         "CLAUDE_CODE_DISABLE_FEATURE_FLAGS": "1",
         "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
         "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1",
+        "GATEGUARD_BASH_ROUTINE_DISABLED": "1",
     },
 }
 
@@ -87,6 +88,18 @@ class SettingsDefaultsTest(unittest.TestCase):
         settings = {}
         self.module.apply_settings_defaults(settings, {"disable_auto_compact": True})
         self.assertEqual(settings["env"]["DISABLE_AUTO_COMPACT"], "1")
+
+    def test_disables_the_routine_gateguard_bash_gate(self):
+        settings = {}
+        self.module.apply_settings_defaults(settings)
+        self.assertEqual(settings["env"]["GATEGUARD_BASH_ROUTINE_DISABLED"], "1")
+
+    def test_keeps_the_gateguard_bash_gate_when_opted_out(self):
+        settings = {"env": {"GATEGUARD_BASH_ROUTINE_DISABLED": "1"}}
+        config = {"keep_gateguard_bash_gate": True}
+        self.module.apply_settings_defaults(settings, config)
+        self.assertNotIn("GATEGUARD_BASH_ROUTINE_DISABLED", settings["env"])
+        self.assertEqual(self.module.apply_settings_defaults(settings, config), [])
 
     def test_denies_extra_rules_from_config(self):
         settings = {}

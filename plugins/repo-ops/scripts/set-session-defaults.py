@@ -54,6 +54,10 @@ ENV = {
 # Long autonomous loops outlive the context window; compaction stays on unless
 # repo.json opts out. Earlier versions forced it off, so lift that value.
 AUTO_COMPACT_ENV = "DISABLE_AUTO_COMPACT"
+# ECC's GateGuard blocks the first Bash call of each session with a hook exit, which
+# no permission hook can answer, so unattended sessions lose a turn to it. Its
+# checks on destructive commands stay on.
+GATEGUARD_BASH_ENV = "GATEGUARD_BASH_ROUTINE_DISABLED"
 # Shared documents go to a space the user provides, not to hosted docs or pages.
 DENY = (
     "SendMessage", "ListAgents", "mcp__claude_ai_Claude_Docs",
@@ -100,6 +104,13 @@ def apply_settings_defaults(settings, config=None):
     elif env.get(AUTO_COMPACT_ENV) == "1":
         del env[AUTO_COMPACT_ENV]
         changes.append(f"removed env {AUTO_COMPACT_ENV}")
+    if config.get("keep_gateguard_bash_gate") is True:
+        if GATEGUARD_BASH_ENV in env:
+            del env[GATEGUARD_BASH_ENV]
+            changes.append(f"removed env {GATEGUARD_BASH_ENV}")
+    elif env.get(GATEGUARD_BASH_ENV) != "1":
+        env[GATEGUARD_BASH_ENV] = "1"
+        changes.append(f"env {GATEGUARD_BASH_ENV}=1")
     plugins = settings.setdefault("enabledPlugins", {})
     for plugin in DISABLED_PLUGINS:
         if plugins.get(plugin) is not False:
