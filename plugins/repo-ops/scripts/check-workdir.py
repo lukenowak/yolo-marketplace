@@ -70,6 +70,8 @@ def main():
     if block_mode:
         if not path.exists():
             return 0
+        # Age-based purging must not expire a session that is still in use.
+        path.touch()
         launch_cwd = Path(path.read_text(encoding="utf-8").strip())
         if launch_cwd == home:
             return 0
