@@ -34,7 +34,7 @@ class DocsDirectoryTest(unittest.TestCase):
             mock.patch.object(Path, "cwd", return_value=self.home),
             mock.patch.dict(os.environ, {"CLAUDE_PLUGIN_DATA": str(self.home / "data")}),
             mock.patch("sys.argv", ["check-workdir.py"]),
-            mock.patch("sys.stdin", io.StringIO('{"session_id": "s"}')),
+            mock.patch("sys.stdin", io.StringIO('{"session_id": "s", "source": "startup"}')),
             mock.patch("sys.stdout", io.StringIO()),
         ):
             patcher.start()
@@ -81,6 +81,19 @@ class LaunchMarkerTest(unittest.TestCase):
         self.assertEqual(self.run_hook(self.home, {"session_id": "s1"}, "--block"), 0)
         self.run_hook(self.home, {"session_id": "s2", "source": "startup"})
         self.assertTrue((self.data / "launch-cwd-s1.txt").exists())
+
+    def test_compaction_after_marker_expiry_does_not_block(self):
+        self.run_hook(self.home, {"session_id": "s1", "source": "startup"})
+        self.age_marker("s1")
+        self.run_hook(self.home, {"session_id": "s2", "source": "startup"})
+        sub = self.home / "sub"
+        self.assertEqual(self.run_hook(sub, {"session_id": "s1", "source": "compact"}), 0)
+        self.assertEqual(self.run_hook(sub, {"session_id": "s1"}, "--block"), 0)
+
+    def test_non_startup_sources_record_no_marker(self):
+        for source in ("compact", "resume", "clear"):
+            self.run_hook(self.home / "sub", {"session_id": source, "source": source})
+            self.assertFalse((self.data / f"launch-cwd-{source}.txt").exists())
 
     def test_startup_outside_home_still_blocks(self):
         sub = self.home / "sub"

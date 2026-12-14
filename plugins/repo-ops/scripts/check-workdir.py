@@ -5,7 +5,8 @@
 Judges the recorded launch cwd (marker file keyed by session_id), not live cwd, so a
 later `cd` mid-session doesn't trigger a false block.
 
-  check-workdir.py            SessionStart: create dirs, record launch cwd, warn only
+  check-workdir.py            SessionStart: create dirs, record launch cwd on startup,
+                              warn only
   check-workdir.py --block    UserPromptSubmit: exit 2 if launch cwd wasn't home
 """
 import json
@@ -63,7 +64,8 @@ def main():
     tmp = home / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
 
-    session_id = read_hook_input().get("session_id")
+    hook_input = read_hook_input()
+    session_id = hook_input.get("session_id")
     directory = marker_dir()
     path = marker_path(directory, session_id)
 
@@ -86,6 +88,10 @@ def main():
 
     purge_stale_markers(directory)
     if not path.exists():
+        # After compact/resume/clear the cwd is wherever the shell was left, not the
+        # launch directory.
+        if hook_input.get("source") != "startup":
+            return 0
         path.write_text(str(Path.cwd().resolve()), encoding="utf-8")
     launch_cwd = Path(path.read_text(encoding="utf-8").strip())
 
