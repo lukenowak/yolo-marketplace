@@ -25,9 +25,11 @@
 
 ## Writing style
 
-- Aim for a commit message of one terse line stating the reason, since the diff
-  already shows what changed; add a terse explanation below it only when the change
-  is too complex for one line.
+- A commit message is one terse line stating the reason; the diff shows what changed.
+  Add a body only for why now, a constraint, a rejected alternative or an external
+  decision. A description of what the change does or how it works is none of these: it
+  belongs in the README, so it stays true as the code moves. Folding work into an
+  existing commit leaves its message as short as it was.
 - Commits hold text you wrote: leave out `Co-Authored-By`/AI trailers, media,
   copyrighted content and binaries, so authorship stays with the committer and every
   change can be reviewed as a diff.
