@@ -17,11 +17,22 @@ class RuleTextTest(unittest.TestCase):
         self.assertNotIn("unittest.mock", rules())
         self.assertIn("the language's standard mocking library", rules())
 
-    def test_commit_messages_aim_for_one_line(self):
-        self.assertNotIn("Terse commit subjects", rules())
-        self.assertIn("Aim for a commit message of one terse line stating the reason", rules())
-        self.assertIn("add a terse explanation below it only when the change is too "
-                      "complex for one line", rules())
+    def test_commit_messages_are_one_line(self):
+        text = rules()
+        self.assertNotIn("Terse commit subjects", text)
+        self.assertNotIn("Aim for a commit message", text)
+        self.assertNotIn("too complex for one line", text)
+        self.assertIn("A commit message is one terse line stating the reason", text)
+
+    def test_commit_body_needs_an_explicit_reason(self):
+        text = rules()
+        for phrase in ("Add a body only for why now, a constraint, a rejected alternative "
+                       "or an external decision",
+                       "A description of what the change does or how it works is none of "
+                       "these: it belongs in the README",
+                       "Folding work into an existing commit leaves its message as short "
+                       "as it was"):
+            self.assertIn(phrase, text, phrase)
 
     def test_system_packages_install_without_asking(self):
         self.assertNotIn("Ask before installing a system package", rules())
